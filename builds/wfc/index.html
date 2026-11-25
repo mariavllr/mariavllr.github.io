@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>WFC world generator · María Villar</title>
+<link rel="icon" href="favicon.ico">
+<style>
+  :root { --paper:#FFF8E7; --ink:#3B2A20; --ink-soft:#6B5444; --accent:#F0A03C; }
+  html, body { margin:0; height:100%; background:var(--paper); color:var(--ink); overflow:hidden;
+    font-family:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #unity-canvas { display:block; width:100%; height:100%; background:var(--paper); outline:none; }
+  #loading { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; }
+  #loading p { margin:0; font-size:.95rem; color:var(--ink-soft); }
+  #bar { width:min(260px, 60%); height:12px; border:2px solid var(--ink); border-radius:999px; overflow:hidden; background:var(--paper); }
+  #fill { width:0; height:100%; background:var(--accent); transition:width .2s; }
+  #msg { position:absolute; inset:0; display:none; align-items:center; justify-content:center; padding:24px; text-align:center; line-height:1.5; }
+  #msg.show { display:flex; }
+  #fs { position:absolute; right:10px; bottom:10px; width:34px; height:34px; border:2px solid var(--ink); border-radius:8px;
+    background:var(--paper); color:var(--ink); font-size:18px; line-height:1; cursor:pointer; display:none; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="loading"><div id="bar"><div id="fill"></div></div><p id="loading-text">Loading the generator…</p></div>
+<div id="msg" role="alert"></div>
+<button id="fs" type="button" aria-label="Fullscreen">⛶</button>
+<script>
+  // Texts in the page language: the portfolio passes ?lang=es from the Spanish version.
+  var ES = /[?&]lang=es\b/.test(location.search);
+  var T = ES ? {
+    loading: "Cargando el generador…",
+    fullscreen: "Pantalla completa",
+    noGpu: "Tu navegador no tiene WebGPU, que este generador necesita.<br>Prueba con Chrome o Edge recientes, Firefox 141+ en Windows o Safari 26.",
+    error: "No se ha podido cargar el generador:<br>"
+  } : {
+    loading: "Loading the generator…",
+    fullscreen: "Fullscreen",
+    noGpu: "Your browser doesn't have WebGPU, which this generator needs.<br>Try a recent Chrome or Edge, Firefox 141+ on Windows, or Safari 26.",
+    error: "The generator couldn't load:<br>"
+  };
+  document.documentElement.lang = ES ? "es" : "en";
+  document.getElementById("loading-text").textContent = T.loading;
+  document.getElementById("fs").setAttribute("aria-label", T.fullscreen);
+
+  var canvas = document.getElementById("unity-canvas");
+  var msg = document.getElementById("msg");
+  function showMessage(html) {
+    document.getElementById("loading").style.display = "none";
+    msg.innerHTML = html;
+    msg.classList.add("show");
+  }
+
+  // Unity banners: only errors are shown, without alert() dialogs.
+  function unityShowBanner(text, type) {
+    if (type === "error") showMessage(T.error + text);
+    else console.warn(text);
+  }
+
+  var buildUrl = "Build";
+  var config = {
+    arguments: [],
+    dataUrl: buildUrl + "/porfolio.data.unityweb",
+    frameworkUrl: buildUrl + "/porfolio.framework.js.unityweb",
+    codeUrl: buildUrl + "/porfolio.wasm.unityweb",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "mariavllr",
+    productName: "WaveBuilder Demo",
+    productVersion: "0.1.0",
+    showBanner: unityShowBanner
+  };
+
+  function start() {
+    var script = document.createElement("script");
+    script.src = buildUrl + "/porfolio.loader.js";
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (progress) {
+        document.getElementById("fill").style.width = (100 * progress) + "%";
+      }).then(function (unityInstance) {
+        document.getElementById("loading").style.display = "none";
+        var fs = document.getElementById("fs");
+        fs.style.display = "block";
+        fs.onclick = function () { unityInstance.SetFullscreen(1); };
+      }).catch(function (message) {
+        showMessage(T.error + message);
+      });
+    };
+    script.onerror = function () { showMessage(T.error + script.src); };
+    document.body.appendChild(script);
+  }
+
+  // The build uses WebGPU: check for it first so visitors get a clear message instead of a blank frame.
+  if (!navigator.gpu) {
+    showMessage(T.noGpu);
+  } else {
+    navigator.gpu.requestAdapter().then(function (adapter) {
+      if (adapter) start(); else showMessage(T.noGpu);
+    }).catch(function () { showMessage(T.noGpu); });
+  }
+</script>
+</body>
+</html>
